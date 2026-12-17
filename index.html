@@ -1,0 +1,659 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>peep. Your nosy little sidekick</title>
+    <meta name="description" content="Press ⌘D and peep looks at your screen once and answers the question on it. Free for Mac." />
+    <meta property="og:title" content="peep. Your nosy little sidekick" />
+    <meta property="og:description" content="Press ⌘D and peep looks at your screen once and answers the question on it. Free for Mac." />
+    <meta property="og:image" content="https://devin2925.github.io/peep-releases/icon.png" />
+    <link rel="icon" href="icon.png" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600&display=swap" rel="stylesheet" />
+    <style>
+      /* Same tokens as the app (src/renderer/src/tokens.css), so the site and peep look like one thing. */
+      :root {
+        --night: #0a0d0b;
+        --raised: #141a16;
+        --line: #86efac1f;
+        --mint: #86efac;
+        --paper: #e6efe9;
+        --moss: #8a978e;
+        --face: #21271a;
+        --eye: #ffffff;
+        --screen: #f3f5f2;
+        --screen-ink: #1d2320;
+        --screen-muted: #6b746e;
+        --font: "Inter Tight", Inter, system-ui, sans-serif;
+        --mono: "JetBrains Mono", ui-monospace, monospace;
+        --gutter: clamp(16px, 5vw, 40px);
+        --measure: 34rem;
+      }
+      * { box-sizing: border-box; }
+      html { background: var(--night); color: var(--paper); font-family: var(--font); -webkit-font-smoothing: antialiased; }
+      body { margin: 0; }
+      a { color: inherit; }
+      :focus-visible { outline: 2px solid var(--mint); outline-offset: 3px; border-radius: 6px; }
+
+      .wrap { max-width: 1080px; margin: 0 auto; padding: 0 var(--gutter); }
+
+      /* Top bar */
+      .top { display: flex; align-items: center; justify-content: space-between; padding-top: 22px; padding-bottom: 22px; }
+      .wordmark { font-weight: 800; font-size: 26px; letter-spacing: -0.04em; color: var(--mint); text-decoration: none; }
+      .top .download { font-size: 15px; padding: 10px 18px; }
+
+      /* Buttons and keys */
+      .download {
+        display: inline-flex; align-items: center; gap: 10px; text-decoration: none;
+        font-weight: 700; font-size: 18px; letter-spacing: -0.01em;
+        background: var(--mint); color: var(--night); border-radius: 999px; padding: 15px 28px;
+        transition: transform 120ms ease, box-shadow 120ms ease;
+      }
+      .download:hover { transform: translateY(-1px); box-shadow: 0 8px 24px #86efac33; }
+      .download svg { width: 18px; height: 18px; }
+      kbd {
+        display: inline-flex; align-items: center; justify-content: center; min-width: 1.9em; height: 1.9em; padding: 0 0.45em;
+        font-family: var(--mono); font-size: 0.78em; font-weight: 600; color: var(--mint);
+        background: var(--raised); border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 7px; vertical-align: 0.08em;
+      }
+
+      /* Hero: the face is the one loud thing on the page */
+      .hero { text-align: center; padding-top: clamp(24px, 6vh, 64px); padding-bottom: 40px; }
+      .face { width: min(420px, 78vw); height: auto; display: block; margin: 0 auto 36px; overflow: visible; }
+      .face .pupils { transition: transform 90ms linear; }
+      .face .lids { transform-origin: center 126px; animation: blink 5.5s infinite; }
+      @keyframes blink { 0%, 95%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.08); } }
+      h1 { margin: 0 auto; font-size: clamp(44px, 8vw, 92px); line-height: 0.98; letter-spacing: -0.045em; font-weight: 800; max-width: 12ch; }
+      .lede { margin: 22px auto 0; max-width: var(--measure); font-size: clamp(18px, 2.2vw, 21px); line-height: 1.5; color: var(--moss); }
+      .hero .download { margin-top: 34px; }
+      .fine { margin: 14px 0 0; font-size: 14px; color: var(--moss); }
+
+      /* Demo: a pretend screen that plays peep's three tricks on a loop */
+      .demo { padding-top: 56px; padding-bottom: 24px; }
+      .screen {
+        --os-panel: #e7ebe6; --os-line: #d6dbd5; --os-select: #d3dad4; --os-blue: #2f7cf6; --veil: #0a0d0b2e; --veil-outside: #0a0d0b4d;
+        position: relative; max-width: 860px; margin: 0 auto; aspect-ratio: 16 / 8.6; border-radius: 14px; overflow: hidden;
+        background: var(--screen); color: var(--screen-ink); box-shadow: 0 30px 80px #00000080, 0 0 0 1px #ffffff14;
+        font-size: clamp(11px, 1.6vw, 16px);
+      }
+      .screen__bar { height: 34px; display: flex; align-items: center; gap: 7px; padding: 0 14px; background: #e2e6e1; }
+      .screen__bar i { width: 11px; height: 11px; border-radius: 50%; background: #c9cfc9; }
+      .page { position: absolute; inset: 34px 0 0 0; opacity: 0; transition: opacity 300ms ease; }
+      .page.is-shown { opacity: 1; }
+      /* scene 1: a quiz */
+      .quiz { padding: 5% 5.5%; max-width: 30rem; }
+      .quiz__q { font-size: 1.45em; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 0.8em; }
+      .quiz__opts { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.55em; }
+      .quiz__opts li { padding: 0.6em 0.9em; border: 1.5px solid var(--os-line); border-radius: 10px; background: #fff; }
+      /* scene 2: a settings window */
+      .page--settings { display: grid; grid-template-columns: 28% 1fr; }
+      .set-side { background: var(--os-panel); padding: 5% 6%; display: flex; flex-direction: column; gap: 0.25em; }
+      .set-side span { padding: 0.45em 0.7em; border-radius: 7px; color: var(--screen-muted); }
+      .set-side span.is-current { background: var(--os-select); color: var(--screen-ink); font-weight: 600; }
+      .set-pane { padding: 4.5% 5%; }
+      .set-pane h4 { margin: 0 0 0.8em; font-size: 1.35em; letter-spacing: -0.02em; }
+      .set-row { background: #fff; border: 1px solid var(--os-line); border-radius: 9px; padding: 0.6em 0.9em; margin-bottom: 0.45em; max-width: 36%; color: var(--screen-muted); }
+      .display-preview { width: 30%; aspect-ratio: 16 / 10; border-radius: 8px; background: linear-gradient(160deg, #cfe9da, #9fd8b7); border: 3px solid var(--screen-ink); margin-bottom: 1em; }
+      .tiles { display: flex; gap: 0.7em; margin-top: 0.4em; }
+      .tiles span { width: 18%; aspect-ratio: 4 / 3; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 0.4em; background: #fff; border: 2px solid var(--os-line); border-radius: 9px; color: var(--screen-muted); font-size: 0.85em; text-align: center; }
+      .tiles span.is-current { border-color: var(--os-blue); color: var(--screen-ink); font-weight: 600; }
+      .pane[hidden] { display: none; }
+      /* scene 3: a homework sheet */
+      .sheet { padding: 4.5% 5.5%; }
+      .sheet__title { margin: 0 0 0.7em; font-size: 1.45em; font-weight: 700; letter-spacing: -0.02em; }
+      .sheet ol { margin: 0; padding-left: 1.3em; display: grid; gap: 0.9em; max-width: 52%; font-size: 1.1em; }
+      .sheet li::marker { font-weight: 700; }
+      .sheet li span { display: block; margin-top: 0.35em; height: 1.4em; border-bottom: 1.5px dashed var(--os-line); }
+      /* the looking flash */
+      .screen.is-looking::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 3px var(--mint); animation: look 420ms ease-out forwards; pointer-events: none; z-index: 6; }
+      @keyframes look { from { opacity: 1; } to { opacity: 0; } }
+      /* the area picker's veil and box */
+      .veil { position: absolute; inset: 34px 0 0 0; background: var(--veil); opacity: 0; transition: opacity 200ms ease; z-index: 3; }
+      .veil.is-on { opacity: 1; }
+      .veil.is-dragging { background: transparent; }
+      .veil__hint {
+        position: absolute; top: 7%; left: 50%; transform: translateX(-50%); white-space: nowrap;
+        font-size: 0.85em; color: var(--paper); background: var(--night); border: 1px solid var(--line); border-radius: 999px; padding: 0.45em 1em;
+      }
+      .veil.is-dragging .veil__hint { display: none; }
+      .veil__box { position: absolute; border: 1.5px solid var(--mint); border-radius: 4px; box-shadow: 0 0 0 100vmax var(--veil-outside); display: none; }
+      .veil.is-dragging .veil__box { display: block; }
+      /* peep's pointer and the user's mouse */
+      .peep-pointer { position: absolute; width: 1.8em; height: 1.8em; margin: -0.1em 0 0 -0.2em; filter: drop-shadow(0 2px 3px #0a0d0b80); opacity: 0; transform: translate(10px, 10px) scale(0.7); transition: opacity 160ms ease, transform 260ms cubic-bezier(.2, 1.5, .4, 1); z-index: 5; pointer-events: none; }
+      .peep-pointer.is-on { opacity: 1; transform: none; }
+      .mouse { position: absolute; width: 1.25em; height: 1.25em; margin: -0.08em 0 0 -0.1em; transition-property: left, top; transition-timing-function: cubic-bezier(.45, 0, .2, 1); z-index: 7; pointer-events: none; }
+      .mouse svg { width: 100%; height: 100%; display: block; }
+      .mouse .cross { display: none; }
+      .mouse.is-cross .arrow { display: none; }
+      .mouse.is-cross .cross { display: block; margin: -50% 0 0 -50%; }
+      .ripple { position: absolute; width: 2.2em; height: 2.2em; margin: -1.1em 0 0 -1.1em; border-radius: 50%; border: 2px solid var(--mint); opacity: 0; z-index: 6; pointer-events: none; }
+      .ripple.is-on { animation: ripple 420ms ease-out; }
+      @keyframes ripple { from { opacity: 1; transform: scale(0.3); } to { opacity: 0; transform: scale(1.4); } }
+      /* the peep box, as in the app */
+      .overlay {
+        position: absolute; top: 10%; right: 3.5%; width: min(42%, 300px); padding: 0.75em 0.8em 0.8em; border-radius: 16px; z-index: 4;
+        background: var(--night); color: var(--paper); border: 1px solid var(--line); box-shadow: 0 18px 50px #00000059; font-size: 0.9em;
+        opacity: 0; transform: translateY(-8px) scale(0.97); transition: opacity 180ms ease, transform 220ms cubic-bezier(.2, 1.4, .4, 1);
+      }
+      .overlay.is-open { opacity: 1; transform: none; }
+      .ov-top { display: flex; align-items: center; gap: 0.5em; margin-bottom: 0.6em; }
+      .ov-top .badge { display: inline-flex; background: var(--mint); border-radius: 999px; padding: 0.2em 0.4em; }
+      .ov-top b { color: var(--mint); letter-spacing: -0.03em; }
+      .ov-card { background: var(--raised); border-radius: 12px; padding: 0.65em 0.8em; margin-bottom: 0.55em; }
+      .ov-card:empty { display: none; }
+      .ov-card p { margin: 0; }
+      .ov-q { color: var(--moss); font-size: 0.85em; margin-bottom: 0.3em !important; }
+      .ov-lead { font-weight: 700; font-size: 1.15em; color: var(--mint); }
+      .ov-why { margin-top: 0.25em !important; }
+      .ov-wait, .ov-meta { color: var(--moss); }
+      .ov-meta { font-size: 0.78em; text-align: right; margin-top: 0.35em !important; }
+      .ov-guide { display: flex; align-items: center; gap: 0.5em; margin: 0 0.2em 0.55em; font-size: 0.92em; }
+      .ov-guide:has(span:empty) { display: none; }
+      .ov-guide i { width: 0.5em; height: 0.5em; border-radius: 50%; background: var(--mint); flex: none; }
+      .ov-ask { display: flex; align-items: center; gap: 0.5em; border: 1px solid var(--line); background: var(--raised); border-radius: 999px; padding: 0.4em 0.5em 0.4em 0.9em; }
+      .ov-ask__text { flex: 1; min-width: 0; color: var(--moss); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .ov-ask__text.is-typed { color: var(--paper); }
+      .ov-area { width: 1.15em; height: 1.15em; border: 1.5px dashed var(--moss); border-radius: 4px; flex: none; transition: border-color 150ms; }
+      .ov-area.is-hot { border-color: var(--mint); }
+      /* which trick is playing */
+      .scenes { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin: 22px 0 0; }
+      .scenes button {
+        font: inherit; font-size: 15px; color: var(--moss); background: none; border: 1px solid var(--line); border-radius: 999px;
+        padding: 8px 16px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px;
+      }
+      .scenes button[aria-pressed="true"] { color: var(--night); background: var(--mint); border-color: var(--mint); }
+      .scenes button[aria-pressed="true"] kbd { background: var(--night); }
+      .scenes kbd { font-size: 0.72em; transition: transform 90ms ease; }
+      .scenes kbd.is-down { transform: translateY(2px); border-bottom-width: 1px; }
+      .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+      /* What it does: not a sequence, so a plain list with the way in on the left */
+      section h2 { font-size: clamp(30px, 4.4vw, 46px); letter-spacing: -0.035em; line-height: 1.05; margin: 0 0 12px; font-weight: 800; }
+      section .intro { margin: 0 0 36px; color: var(--moss); font-size: 18px; max-width: var(--measure); line-height: 1.5; }
+      .ways { padding-top: 110px; }
+      .ways dl { margin: 0; display: grid; grid-template-columns: minmax(150px, 220px) 1fr; border-top: 1px solid var(--line); }
+      .ways dt, .ways dd { padding: 26px 0; border-bottom: 1px solid var(--line); margin: 0; }
+      .ways dt { font-size: 22px; display: flex; align-items: flex-start; }
+      .ways dd h3 { margin: 0 0 6px; font-size: 21px; letter-spacing: -0.02em; }
+      .ways dd p { margin: 0; color: var(--moss); font-size: 17px; line-height: 1.55; max-width: 36rem; }
+      .chip-area { display: inline-flex; align-items: center; justify-content: center; width: 1.9em; height: 1.9em; border: 1.5px dashed var(--mint); border-radius: 7px; }
+      .ask-pill { font-size: 15px; color: var(--moss); border: 1px solid var(--line); background: var(--raised); border-radius: 999px; padding: 7px 14px; white-space: nowrap; }
+
+      /* Install: a real sequence, so numbered */
+      .install { padding-top: 110px; }
+      .steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; counter-reset: step; }
+      .step { counter-increment: step; display: flex; flex-direction: column; gap: 14px; }
+      .step__shot { height: 170px; border-radius: 14px; background: var(--raised); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; padding: 14px; position: relative; overflow: hidden; }
+      .step h3 { margin: 0; font-size: 18px; letter-spacing: -0.015em; display: flex; gap: 10px; align-items: baseline; }
+      .step h3::before { content: counter(step); font-weight: 800; color: var(--mint); font-size: 18px; }
+      .step p { margin: 0; color: var(--moss); font-size: 15px; line-height: 1.5; }
+      .step p b { color: var(--paper); font-weight: 600; }
+      /* Little drawn screens for each step */
+      .m-drag { display: flex; align-items: center; gap: 18px; }
+      .m-drag img { width: 64px; height: 64px; }
+      .m-drag .arrow { color: var(--mint); font-size: 26px; }
+      .m-folder { width: 64px; height: 50px; border-radius: 8px; background: #5aa9ef; position: relative; }
+      .m-folder::before { content: ""; position: absolute; top: -7px; left: 0; width: 26px; height: 10px; border-radius: 4px 4px 0 0; background: #5aa9ef; }
+      .m-label { font-size: 11px; color: var(--moss); text-align: center; margin-top: 6px; }
+      .m-alert { width: 100%; max-width: 200px; background: #ecefec; color: #1d2320; border-radius: 12px; padding: 12px; text-align: center; font-size: 11px; line-height: 1.35; }
+      .m-alert img { width: 30px; height: 30px; }
+      .m-alert strong { display: block; font-size: 11.5px; margin: 4px 0 8px; }
+      .m-alert span { display: block; background: #2f7cf6; color: #fff; border-radius: 6px; padding: 4px; font-weight: 600; }
+      .m-settings { width: 100%; max-width: 210px; background: #ecefec; color: #1d2320; border-radius: 12px; padding: 12px; font-size: 11px; line-height: 1.4; }
+      .m-settings .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
+      .m-settings span.btn { border: 1.5px solid var(--mint); box-shadow: 0 0 0 3px #86efac55; background: #fff; border-radius: 6px; padding: 3px 7px; font-weight: 600; white-space: nowrap; }
+      .m-settings .crumb { color: #6b746e; }
+      .m-go { display: flex; gap: 6px; font-size: 30px; }
+
+      /* Privacy */
+      .promise { padding-top: 120px; padding-bottom: 40px; text-align: center; }
+      .promise .face-small { width: 120px; margin: 0 auto 26px; display: block; }
+      .promise h2 { max-width: 16ch; margin-left: auto; margin-right: auto; }
+      .promise p { max-width: var(--measure); margin: 14px auto 0; color: var(--moss); font-size: 18px; line-height: 1.55; }
+      .promise .download { margin-top: 34px; }
+
+      footer { border-top: 1px solid var(--line); margin-top: 90px; }
+      footer .wrap { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding-top: 26px; padding-bottom: 40px; color: var(--moss); font-size: 14px; }
+      footer .wordmark { font-size: 20px; }
+
+      @media (max-width: 860px) {
+        .steps { grid-template-columns: repeat(2, 1fr); }
+      }
+      @media (max-width: 560px) {
+        .top .download span { display: none; }
+        .ways dl { grid-template-columns: 1fr; }
+        .ways dt { border-bottom: 0; padding-bottom: 0; }
+        .steps { grid-template-columns: 1fr; }
+        .screen { aspect-ratio: 4 / 3.4; }
+        .overlay { width: 64%; top: auto; bottom: 4%; font-size: 0.8em; } /* small screens: keep what peep points at in view */
+        .set-row, .sheet ol { max-width: 100%; }
+        .set-row { max-width: 34%; }
+        .display-preview { width: 26%; }
+        .scenes button { font-size: 13px; padding: 7px 12px; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .face .lids, .screen.is-looking::after, .ripple.is-on { animation: none; }
+        .face .pupils, .overlay, .download, .page, .peep-pointer, .veil, .mouse { transition: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="wrap top">
+      <a class="wordmark" href="./" aria-label="peep. home">peep.</a>
+      <a class="download" data-download href="#install"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.5 2-3.7 2.1-3.8-1.2-1.7-3-1.9-3.6-2-1.5-.2-3 .9-3.8.9-.8 0-2-.9-3.3-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9-.1 0-2.9-1.1-2.9-4.2zM13.9 5.1c.7-.8 1.2-2 1-3.1-1 0-2.2.7-2.9 1.5-.6.7-1.2 1.9-1 3 1.1.1 2.2-.6 2.9-1.4z"/></svg><span>Download for Mac</span></a>
+    </header>
+
+    <main>
+      <section class="wrap hero">
+        <!-- The peep face. Its eyes follow your pointer (script below). -->
+        <svg class="face" viewBox="0 0 400 264" role="img" aria-label="The peep face">
+          <rect width="400" height="264" rx="112" fill="var(--face)" />
+          <g class="lids">
+            <ellipse cx="125" cy="126" rx="72" ry="92" fill="var(--eye)" />
+            <ellipse cx="275" cy="126" rx="72" ry="92" fill="var(--eye)" />
+            <g class="pupils">
+              <circle cx="141" cy="132" r="32" fill="var(--face)" />
+              <circle cx="291" cy="132" r="32" fill="var(--face)" />
+              <circle cx="156" cy="116" r="10" fill="var(--eye)" />
+              <circle cx="306" cy="116" r="10" fill="var(--eye)" />
+            </g>
+          </g>
+          <path d="M174 214 Q200 234 226 214" fill="none" stroke="var(--mint)" stroke-width="12" stroke-linecap="round" />
+        </svg>
+        <h1>Stuck? I'll have a peep.</h1>
+        <p class="lede">Press <kbd>⌘</kbd> <kbd>D</kbd> and peep looks at your screen once, answers the question on it, and gets out of the way.</p>
+        <a class="download" data-download href="#install"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.5 2-3.7 2.1-3.8-1.2-1.7-3-1.9-3.6-2-1.5-.2-3 .9-3.8.9-.8 0-2-.9-3.3-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9-.1 0-2.9-1.1-2.9-4.2zM13.9 5.1c.7-.8 1.2-2 1-3.1-1 0-2.2.7-2.9 1.5-.6.7-1.2 1.9-1 3 1.1.1 2.2-.6 2.9-1.4z"/></svg>Download for Mac</a>
+        <p class="fine">Free. For macOS 13 or later, on Apple silicon and Intel.</p>
+      </section>
+
+      <section class="wrap demo" aria-labelledby="demo-title">
+        <h2 class="sr-only" id="demo-title">See it work</h2>
+        <p class="sr-only">A short looping demo. First peep answers a quiz question on screen. Then someone asks how to make the text bigger, and peep points at Displays, then Larger Text, as they click. Last, they drag a box around one homework question and peep answers just that one.</p>
+        <div class="screen" id="screen" aria-hidden="true">
+          <div class="screen__bar"><i></i><i></i><i></i></div>
+
+          <div class="page is-shown" data-page="quiz">
+            <div class="quiz">
+              <p class="quiz__q">Question 3. What is 12 × 12?</p>
+              <ol class="quiz__opts">
+                <li>A) 124</li>
+                <li>B) 144</li>
+                <li>C) 24</li>
+              </ol>
+            </div>
+          </div>
+
+          <div class="page page--settings" data-page="settings">
+            <div class="set-side">
+              <span>Wi-Fi</span><span>Bluetooth</span><span class="is-current" data-side="appearance">Appearance</span><span data-side="displays" id="t-displays">Displays</span><span>Sound</span><span>Battery</span>
+            </div>
+            <div class="set-pane">
+              <div class="pane" data-pane="appearance">
+                <h4>Appearance</h4>
+                <div class="set-row">Light</div>
+                <div class="set-row">Dark</div>
+                <div class="set-row">Auto</div>
+              </div>
+              <div class="pane" data-pane="displays" hidden>
+                <h4>Displays</h4>
+                <div class="display-preview"></div>
+                <div class="tiles"><span id="t-larger">Larger Text</span><span class="is-current" id="t-default">Default</span><span>More Space</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="page" data-page="sheet">
+            <div class="sheet">
+              <p class="sheet__title">Maths homework</p>
+              <ol>
+                <li>7 × 8 = ?<span></span></li>
+                <li>Round 3.46 to one decimal place.<span></span></li>
+                <li id="t-q3">What is 15% of 80?<span></span></li>
+              </ol>
+            </div>
+          </div>
+
+          <div class="veil"><span class="veil__hint">Drag over what you want me to look at.</span><div class="veil__box"></div></div>
+
+          <svg class="peep-pointer" viewBox="0 0 28 28"><path d="M3 2 L3 22 L9 16.5 L13 25 L17 23 L13 14.5 L21 14.5 Z" fill="var(--mint)" stroke="var(--night)" stroke-width="1.6" stroke-linejoin="round" /></svg>
+          <span class="ripple"></span>
+          <span class="mouse">
+            <svg class="arrow" viewBox="0 0 20 20"><path d="M2 1 L2 16 L6 12.5 L9 18.5 L11.6 17.3 L8.7 11.5 L14 11.5 Z" fill="#111" stroke="#fff" stroke-width="1.3" stroke-linejoin="round" /></svg>
+            <svg class="cross" viewBox="0 0 20 20"><path d="M10 2 V18 M2 10 H18" stroke="#111" stroke-width="1.6" /><path d="M10 2 V18 M2 10 H18" stroke="#fff" stroke-width="0.6" /></svg>
+          </span>
+
+          <div class="overlay">
+            <div class="ov-top"><span class="badge"><svg width="1.6em" height="1.05em" viewBox="0 0 400 264" aria-hidden="true"><rect width="400" height="264" rx="112" fill="var(--face)" /><ellipse cx="125" cy="126" rx="72" ry="92" fill="var(--eye)" /><ellipse cx="275" cy="126" rx="72" ry="92" fill="var(--eye)" /><circle cx="151" cy="138" r="32" fill="var(--face)" /><circle cx="301" cy="138" r="32" fill="var(--face)" /></svg></span><b>peep.</b></div>
+            <div class="ov-card"></div>
+            <p class="ov-guide"><i></i><span></span></p>
+            <div class="ov-ask"><span class="ov-ask__text">Ask about your screen...</span><span class="ov-area" id="t-area"></span></div>
+          </div>
+        </div>
+        <div class="scenes" aria-label="Pick a part of the demo">
+          <button type="button" data-scene="0" aria-pressed="true"><span><kbd>⌘</kbd> <kbd>D</kbd></span> Look and answer</button>
+          <button type="button" data-scene="1" aria-pressed="false">Show me where to click</button>
+          <button type="button" data-scene="2" aria-pressed="false">Just this bit</button>
+        </div>
+      </section>
+
+      <section class="wrap ways" aria-labelledby="ways-title">
+        <h2 id="ways-title">Three ways to ask</h2>
+        <p class="intro">It sits in your menu bar and only shows up when you call it.</p>
+        <dl>
+          <dt><span><kbd>⌘</kbd> <kbd>D</kbd></span></dt>
+          <dd>
+            <h3>Look and answer</h3>
+            <p>Quiz question, error message, a form that wants something odd. The first line is the answer. Press it again and peep hides.</p>
+          </dd>
+          <dt><span class="ask-pill">How do I…?</span></dt>
+          <dd>
+            <h3>Show me where to click</h3>
+            <p>Type what you're trying to do. peep puts a cursor on the next thing to click, then the one after that, until you're done.</p>
+          </dd>
+          <dt><span class="chip-area" aria-hidden="true"></span></dt>
+          <dd>
+            <h3>Just this bit</h3>
+            <p>Drag a box around the part you mean, and peep answers about that and nothing else.</p>
+          </dd>
+        </dl>
+      </section>
+
+      <section class="wrap install" id="install" aria-labelledby="install-title">
+        <h2 id="install-title">Up and running in a minute</h2>
+        <p class="intro">peep isn't from the App Store yet, so your Mac asks you to OK it once. Here's the whole thing.</p>
+        <ol class="steps">
+          <li class="step">
+            <div class="step__shot" aria-hidden="true">
+              <div class="m-drag">
+                <div><img src="icon.png" alt="" /><div class="m-label">peep</div></div>
+                <span class="arrow">➜</span>
+                <div><div class="m-folder"></div><div class="m-label">Applications</div></div>
+              </div>
+            </div>
+            <h3>Drag it in</h3>
+            <p>Open <b>peep.dmg</b> and drag peep into <b>Applications</b>.</p>
+          </li>
+          <li class="step">
+            <div class="step__shot" aria-hidden="true">
+              <div class="m-alert"><img src="icon.png" alt="" /><strong>"peep" Not Opened</strong>Apple could not verify "peep" is free of malware...<span>Done</span></div>
+            </div>
+            <h3>Open it once</h3>
+            <p>Open peep from Applications. Your Mac says it can't check it. Click <b>Done</b>.</p>
+          </li>
+          <li class="step">
+            <div class="step__shot" aria-hidden="true">
+              <div class="m-settings">
+                <div class="crumb">Privacy &amp; Security</div>
+                <div class="row">"peep" was blocked to protect your Mac. <span class="btn">Open Anyway</span></div>
+              </div>
+            </div>
+            <h3>Say it's OK</h3>
+            <p>In <b>System Settings</b>, open <b>Privacy &amp; Security</b>, scroll down, click <b>Open Anyway</b> and enter your password.</p>
+          </li>
+          <li class="step">
+            <div class="step__shot" aria-hidden="true"><div class="m-go"><kbd>⌘</kbd><kbd>D</kbd></div></div>
+            <h3>Have a peep</h3>
+            <p>peep opens and shows you around. Then press <b>⌘ D</b> whenever you're stuck.</p>
+          </li>
+        </ol>
+      </section>
+
+      <section class="wrap promise" aria-labelledby="promise-title">
+        <svg class="face-small" viewBox="0 0 400 264" aria-hidden="true">
+          <rect width="400" height="264" rx="112" fill="var(--face)" />
+          <ellipse cx="125" cy="126" rx="72" ry="92" fill="var(--eye)" />
+          <ellipse cx="275" cy="126" rx="72" ry="92" fill="var(--eye)" />
+          <circle cx="125" cy="150" r="32" fill="var(--face)" />
+          <circle cx="275" cy="150" r="32" fill="var(--face)" />
+          <path d="M174 214 Q200 234 226 214" fill="none" stroke="var(--mint)" stroke-width="12" stroke-linecap="round" />
+        </svg>
+        <h2 id="promise-title">I only look when you press the keys.</h2>
+        <p>No watching in the background, no account. Each peep sends that one screenshot to our AI partners to get your answer. peep itself never saves your screenshots or what you asked.</p>
+        <a class="download" data-download href="#install"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.5 2-3.7 2.1-3.8-1.2-1.7-3-1.9-3.6-2-1.5-.2-3 .9-3.8.9-.8 0-2-.9-3.3-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9-.1 0-2.9-1.1-2.9-4.2zM13.9 5.1c.7-.8 1.2-2 1-3.1-1 0-2.2.7-2.9 1.5-.6.7-1.2 1.9-1 3 1.1.1 2.2-.6 2.9-1.4z"/></svg>Download for Mac</a>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <span class="wordmark">peep.</span>
+        <span>Free. Mac now, Windows later. © 2026 peep</span>
+      </div>
+    </footer>
+
+    <script>
+      // Where the Download buttons point: always the newest release.
+      const DOWNLOAD_URL = 'https://github.com/Devin2925/peep-releases/releases/latest/download/peep.dmg'
+      for (const a of document.querySelectorAll('[data-download]')) a.href = DOWNLOAD_URL
+
+      const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+
+      // The big face keeps an eye on your pointer. Nosy, as promised.
+      const face = document.querySelector('.face')
+      const pupils = face.querySelector('.pupils')
+      if (!still) {
+        addEventListener('pointermove', (e) => {
+          const r = face.getBoundingClientRect()
+          const dx = e.clientX - (r.left + r.width / 2)
+          const dy = e.clientY - (r.top + r.height / 2)
+          const d = Math.hypot(dx, dy) || 1
+          const reach = Math.min(1, d / 400)
+          pupils.style.transform = `translate(${(dx / d) * 26 * reach - 16}px, ${(dy / d) * 34 * reach - 6}px)`
+        })
+      }
+
+      /* The demo: three scenes on one pretend screen, looping. Each scene is a script of small steps;
+         clicking a label stops the current run and starts from that scene. With reduced motion there's
+         no loop: a label shows that scene's end state. */
+      const screen = document.getElementById('screen')
+      const q = (sel) => screen.querySelector(sel)
+      const overlay = q('.overlay')
+      const card = q('.ov-card')
+      const guideText = q('.ov-guide span')
+      const ask = q('.ov-ask__text')
+      const area = q('.ov-area')
+      const pointer = q('.peep-pointer')
+      const mouse = q('.mouse')
+      const ripple = q('.ripple')
+      const veil = q('.veil')
+      const box = q('.veil__box')
+      const keys = [...document.querySelectorAll('.scenes button[data-scene="0"] kbd')]
+      const labels = [...document.querySelectorAll('.scenes button')]
+
+      let runId = 0
+      class Stopped extends Error {}
+      const player = (id) => ({
+        wait: (ms) =>
+          new Promise((ok, no) => setTimeout(() => (id === runId ? ok() : no(new Stopped())), still ? 0 : ms))
+      })
+
+      // Positions inside the screen, in px, for an element (fx, fy: where on it, 0..1).
+      function at(el, fx = 0.5, fy = 0.5) {
+        const s = screen.getBoundingClientRect()
+        const r = el.getBoundingClientRect()
+        return { x: r.left - s.left + r.width * fx, y: r.top - s.top + r.height * fy }
+      }
+      const place = (el, p) => Object.assign(el.style, { left: `${p.x}px`, top: `${p.y}px` })
+
+      function showPage(name) {
+        for (const page of screen.querySelectorAll('.page')) page.classList.toggle('is-shown', page.dataset.page === name)
+      }
+      function resetScreen() {
+        overlay.classList.remove('is-open')
+        card.innerHTML = ''
+        guideText.textContent = ''
+        ask.textContent = 'Ask about your screen...'
+        ask.classList.remove('is-typed')
+        area.classList.remove('is-hot')
+        pointer.classList.remove('is-on')
+        veil.className = 'veil'
+        mouse.classList.remove('is-cross')
+        mouse.style.transitionDuration = '0ms'
+        place(mouse, { x: screen.clientWidth * 0.62, y: screen.clientHeight * 0.92 })
+        q('[data-side="appearance"]').classList.add('is-current')
+        q('[data-side="displays"]').classList.remove('is-current')
+        q('[data-pane="appearance"]').hidden = false
+        q('[data-pane="displays"]').hidden = true
+        q('#t-larger').classList.remove('is-current')
+        q('#t-default').classList.add('is-current')
+      }
+      async function moveMouse(p, to, ms) {
+        mouse.style.transitionDuration = `${still ? 0 : ms}ms`
+        place(mouse, to)
+        await p.wait(ms)
+      }
+      async function click(p) {
+        place(ripple, { x: parseFloat(mouse.style.left), y: parseFloat(mouse.style.top) })
+        ripple.classList.remove('is-on')
+        void ripple.offsetWidth
+        ripple.classList.add('is-on')
+        await p.wait(220)
+      }
+      async function typeInto(p, el, text, ms = 40) {
+        el.textContent = ''
+        for (const ch of text) {
+          el.textContent += ch
+          await p.wait(ms)
+        }
+      }
+      function flash() {
+        screen.classList.remove('is-looking')
+        void screen.offsetWidth
+        screen.classList.add('is-looking')
+      }
+      function pointAt(el, fx, fy) {
+        place(pointer, at(el, fx, fy))
+        pointer.classList.remove('is-on')
+        void pointer.offsetWidth
+        pointer.classList.add('is-on')
+      }
+
+      const scenes = [
+        // 1. ⌘D: look and answer
+        async (p) => {
+          showPage('quiz')
+          await p.wait(700)
+          keys.forEach((k) => k.classList.add('is-down'))
+          await p.wait(180)
+          keys.forEach((k) => k.classList.remove('is-down'))
+          flash()
+          card.innerHTML = '<p class="ov-wait">Thinking...</p>'
+          overlay.classList.add('is-open')
+          await p.wait(900)
+          card.innerHTML = '<p class="ov-lead"></p><p class="ov-why"></p>'
+          await typeInto(p, card.querySelector('.ov-lead'), 'B) 144', 55)
+          await typeInto(p, card.querySelector('.ov-why'), '12 × 12 = 144.', 28)
+          await p.wait(2600)
+        },
+        // 2. Ask, and it points: Displays, then Larger Text
+        async (p) => {
+          showPage('settings')
+          overlay.classList.add('is-open')
+          await p.wait(700)
+          ask.classList.add('is-typed')
+          await typeInto(p, ask, 'How do I make the text bigger?', 38)
+          await p.wait(350)
+          ask.textContent = 'Ask about your screen...'
+          ask.classList.remove('is-typed')
+          card.innerHTML = '<p class="ov-q">You: How do I make the text bigger?</p><p class="ov-lead"></p>'
+          await typeInto(p, card.querySelector('.ov-lead'), 'Open Displays, then pick Larger Text.', 22)
+          const displays = q('#t-displays')
+          guideText.textContent = 'Click Displays'
+          pointAt(displays, 0.82, 0.75)
+          await p.wait(1000)
+          await moveMouse(p, at(displays, 0.45, 0.55), 900)
+          await click(p)
+          pointer.classList.remove('is-on')
+          q('[data-side="appearance"]').classList.remove('is-current')
+          displays.classList.add('is-current')
+          q('[data-pane="appearance"]').hidden = true
+          q('[data-pane="displays"]').hidden = false
+          guideText.textContent = ''
+          await p.wait(800)
+          const larger = q('#t-larger')
+          guideText.textContent = 'Step 2. Click Larger Text'
+          pointAt(larger, 0.8, 0.78)
+          await p.wait(1000)
+          await moveMouse(p, at(larger, 0.45, 0.5), 850)
+          await click(p)
+          pointer.classList.remove('is-on')
+          q('#t-default').classList.remove('is-current')
+          larger.classList.add('is-current')
+          guideText.textContent = 'All done.'
+          await p.wait(2400)
+        },
+        // 3. Drag a box: just this bit
+        async (p) => {
+          showPage('sheet')
+          overlay.classList.add('is-open')
+          await p.wait(600)
+          await moveMouse(p, at(area), 900)
+          area.classList.add('is-hot')
+          await click(p)
+          overlay.classList.remove('is-open')
+          area.classList.remove('is-hot')
+          veil.classList.add('is-on')
+          await p.wait(900)
+          // Drag from just above-left of question 3 to below-right of it.
+          const q3 = q('#t-q3')
+          const s = screen.getBoundingClientRect()
+          const r = q3.getBoundingClientRect()
+          const from = { x: r.left - s.left - 34, y: r.top - s.top - 10 } // the list number hangs left of the item
+          const to = { x: r.right - s.left + 18, y: r.bottom - s.top + 8 }
+          mouse.classList.add('is-cross')
+          await moveMouse(p, from, 700)
+          veil.classList.add('is-dragging')
+          box.style.transition = 'none'
+          Object.assign(box.style, { left: `${from.x}px`, top: `${from.y - 34}px`, width: '0px', height: '0px' })
+          void box.offsetWidth
+          const drag = still ? 0 : 900
+          box.style.transition = `width ${drag}ms cubic-bezier(.45, 0, .2, 1), height ${drag}ms cubic-bezier(.45, 0, .2, 1)`
+          Object.assign(box.style, { width: `${to.x - from.x}px`, height: `${to.y - from.y}px` })
+          await moveMouse(p, to, 900)
+          await p.wait(300)
+          veil.className = 'veil'
+          mouse.classList.remove('is-cross')
+          flash()
+          card.innerHTML = '<p class="ov-wait">Thinking...</p>'
+          overlay.classList.add('is-open')
+          await p.wait(800)
+          card.innerHTML = '<p class="ov-lead"></p><p class="ov-why"></p><p class="ov-meta">peeped an area</p>'
+          await typeInto(p, card.querySelector('.ov-lead'), '12', 70)
+          await typeInto(p, card.querySelector('.ov-why'), '15% of 80 is 0.15 × 80 = 12.', 24)
+          await p.wait(2800)
+        }
+      ]
+
+      async function play(from) {
+        const id = ++runId
+        const p = player(id)
+        let i = from
+        try {
+          for (;;) {
+            labels.forEach((b, n) => b.setAttribute('aria-pressed', String(n === i)))
+            resetScreen()
+            await scenes[i](p)
+            if (still) return // reduced motion: stay on this scene's end state
+            overlay.classList.remove('is-open')
+            pointer.classList.remove('is-on')
+            await p.wait(700)
+            i = (i + 1) % scenes.length
+          }
+        } catch (err) {
+          if (!(err instanceof Stopped)) throw err
+        }
+      }
+      labels.forEach((b, n) => b.addEventListener('click', () => play(n)))
+
+      // Start when the demo first scrolls into view (or straight away if it's already there).
+      new IntersectionObserver((entries, io) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          io.disconnect()
+          if (runId === 0) play(0) // unless someone already picked a scene
+        }
+      }, { threshold: 0.3 }).observe(screen)
+    </script>
+  </body>
+</html>
